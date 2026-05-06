@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Revelio Image Prompt",
+  "description": "Reverse-engineer Chinese and English image-generation prompts from webpage images.",
+  "version": "0.1.0",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "Revelio Image Prompt"
+  }
+}
