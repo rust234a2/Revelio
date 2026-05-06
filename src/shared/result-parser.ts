@@ -4,6 +4,8 @@ export type PromptResult = {
   notes?: string;
 };
 
+const FALLBACK_NOTE = "The model did not return valid JSON, so the raw text is shown.";
+
 function stripMarkdownFence(raw: string): string {
   const trimmed = raw.trim();
   const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -55,9 +57,13 @@ export function parsePromptResult(raw: string): PromptResult {
 
   try {
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    if (typeof parsed.zh_prompt !== "string" || typeof parsed.en_prompt !== "string") {
+      throw new Error("Parsed JSON is missing required prompt fields.");
+    }
+
     const result: PromptResult = {
-      zh_prompt: typeof parsed.zh_prompt === "string" ? parsed.zh_prompt : "",
-      en_prompt: typeof parsed.en_prompt === "string" ? parsed.en_prompt : ""
+      zh_prompt: parsed.zh_prompt,
+      en_prompt: parsed.en_prompt
     };
 
     if (typeof parsed.notes === "string" && parsed.notes.length > 0) {
@@ -69,7 +75,7 @@ export function parsePromptResult(raw: string): PromptResult {
     return {
       zh_prompt: "",
       en_prompt: raw,
-      notes: "The model did not return valid JSON, so the raw text is shown."
+      notes: FALLBACK_NOTE
     };
   }
 }
