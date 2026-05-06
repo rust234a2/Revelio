@@ -1,5 +1,15 @@
 import type { PromptResult } from "../shared/result-parser";
 
+const LABEL_ANALYZE = "\u53cd\u63a8";
+const LABEL_LOADING = "\u5206\u6790\u4e2d...";
+const LABEL_RESULT_TITLE = "\u53cd\u63a8\u63d0\u793a\u8bcd";
+const LABEL_CLOSE = "\u5173\u95ed";
+const LABEL_ZH_PROMPT = "\u4e2d\u6587\u63d0\u793a\u8bcd";
+const LABEL_COPY_ZH = "\u590d\u5236\u4e2d\u6587";
+const LABEL_REGENERATE = "\u91cd\u65b0\u751f\u6210";
+const LABEL_ERROR_TITLE = "\u5206\u6790\u5931\u8d25";
+const LABEL_RETRY = "\u91cd\u8bd5";
+
 export type OverlayController = {
   showAction(target: HTMLImageElement, onTrigger: () => void): void;
   showLoading(): void;
@@ -84,7 +94,7 @@ export function createOverlayController(): OverlayController {
     showAction(target, onTrigger) {
       clear(root);
 
-      const action = button("反推");
+      const action = button(LABEL_ANALYZE);
       action.style.border = "0";
       action.style.background = "#111827";
       action.style.color = "white";
@@ -101,7 +111,7 @@ export function createOverlayController(): OverlayController {
       root.style.top = "16px";
 
       const loading = document.createElement("div");
-      loading.textContent = "分析中...";
+      loading.textContent = LABEL_LOADING;
       loading.style.borderRadius = "8px";
       loading.style.padding = "10px 12px";
       loading.style.background = "#111827";
@@ -124,15 +134,15 @@ export function createOverlayController(): OverlayController {
       header.style.marginBottom = "10px";
 
       const title = document.createElement("strong");
-      title.textContent = "反推提示词";
-      const close = button("关闭");
+      title.textContent = LABEL_RESULT_TITLE;
+      const close = button(LABEL_CLOSE);
       close.addEventListener("click", () => this.hide());
       header.append(title, close);
 
       const zhLabel = document.createElement("label");
-      zhLabel.textContent = "中文提示词";
+      zhLabel.textContent = LABEL_ZH_PROMPT;
       const zhText = promptTextArea(result.zh_prompt);
-      const copyZh = button("复制中文");
+      const copyZh = button(LABEL_COPY_ZH);
       copyZh.addEventListener("click", () => copyText(result.zh_prompt));
 
       const enLabel = document.createElement("label");
@@ -143,7 +153,7 @@ export function createOverlayController(): OverlayController {
       const copyEn = button("Copy English");
       copyEn.addEventListener("click", () => copyText(result.en_prompt));
 
-      const retry = button("重新生成");
+      const retry = button(LABEL_REGENERATE);
       retry.style.marginLeft = "8px";
       retry.addEventListener("click", onRetry);
 
@@ -168,12 +178,12 @@ export function createOverlayController(): OverlayController {
       container.style.width = "min(360px, calc(100vw - 32px))";
 
       const title = document.createElement("strong");
-      title.textContent = "分析失败";
+      title.textContent = LABEL_ERROR_TITLE;
       const text = document.createElement("p");
       text.textContent = message;
-      const retry = button("重试");
+      const retry = button(LABEL_RETRY);
       retry.addEventListener("click", onRetry);
-      const close = button("关闭");
+      const close = button(LABEL_CLOSE);
       close.style.marginLeft = "8px";
       close.addEventListener("click", () => this.hide());
 
