@@ -24,6 +24,33 @@ function dataUrlToInlineData(dataUrl: string, fallbackMimeType?: string) {
   };
 }
 
+function isGeminiFileUri(value: string): boolean {
+  return /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/files\//.test(value);
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return globalThis.btoa(binary);
+}
+
+async function urlToInlineData(url: string, fallbackMimeType?: string, signal?: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new UserFacingError("Could not fetch the image for Gemini analysis.", "image_fetch_failed");
+  }
+
+  const contentType = response.headers.get("content-type")?.split(";")[0];
+  const mimeType = contentType && contentType.startsWith("image/") ? contentType : fallbackMimeType ?? "image/jpeg";
+  return {
+    mimeType,
+    data: arrayBufferToBase64(await response.arrayBuffer())
+  };
+}
+
 function getErrorMessage(body: unknown, fallback: string): string {
   if (
     typeof body === "object" &&
@@ -74,7 +101,7 @@ function getCandidateText(body: unknown): string {
 
 export function buildGeminiRequest(input: AnalyzeImageInput) {
   const imagePart =
-    input.image.kind === "url"
+    input.image.kind === "url" && isGeminiFileUri(input.image.value)
       ? {
           fileData: {
             mimeType: input.image.mimeType ?? "image/jpeg",
@@ -115,11 +142,28 @@ export function createGeminiProvider(settings: GeminiSettings): VisionProvider {
       const timeout = globalThis.setTimeout(() => controller.abort(), settings.timeoutMs);
 
       try {
+        let requestInput = input;
+        if (input.image.kind === "url" && !isGeminiFileUri(input.image.value)) {
+          const inlineData = await urlToInlineData(
+            input.image.value,
+            input.image.mimeType,
+            controller.signal
+          );
+          requestInput = {
+            ...input,
+            image: {
+              kind: "dataUrl",
+              value: `data:${inlineData.mimeType};base64,${inlineData.data}`,
+              mimeType: inlineData.mimeType
+            }
+          };
+        }
+
         const response = await fetch(endpoint, {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(buildGeminiRequest(input))
+          body: JSON.stringify(buildGeminiRequest(requestInput))
         });
         const body: unknown = await response.json();
 

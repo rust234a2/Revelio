@@ -15,6 +15,14 @@ const urlInput = {
   }
 };
 
+const geminiFileInput = {
+  image: {
+    kind: "url" as const,
+    value: "https://generativelanguage.googleapis.com/v1beta/files/abc123",
+    mimeType: "image/jpeg"
+  }
+};
+
 const dataUrlInput = {
   image: {
     kind: "dataUrl" as const,
@@ -27,6 +35,14 @@ function mockJsonResponse(body: unknown, ok = true) {
   return {
     ok,
     json: vi.fn().mockResolvedValue(body)
+  } as unknown as Response;
+}
+
+function mockImageResponse(bytes: Uint8Array, mimeType = "image/png") {
+  return {
+    ok: true,
+    headers: new Headers({ "content-type": mimeType }),
+    arrayBuffer: vi.fn().mockResolvedValue(bytes.buffer)
   } as unknown as Response;
 }
 
@@ -63,8 +79,8 @@ describe("provider payloads", () => {
     expect(request.response_format).toEqual({ type: "json_object" });
   });
 
-  it("builds Gemini request with fileData for URL images", () => {
-    const request = buildGeminiRequest(urlInput);
+  it("builds Gemini request with fileData for Gemini file URIs", () => {
+    const request = buildGeminiRequest(geminiFileInput);
 
     expect(request.generationConfig.responseMimeType).toBe("application/json");
     expect(request.contents[0].parts).toEqual(
@@ -73,7 +89,7 @@ describe("provider payloads", () => {
         {
           fileData: {
             mimeType: "image/jpeg",
-            fileUri: "https://example.com/image.jpg"
+            fileUri: "https://generativelanguage.googleapis.com/v1beta/files/abc123"
           }
         }
       ])
@@ -150,8 +166,10 @@ describe("provider payloads", () => {
   });
 
   it("parses Gemini responses", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      mockJsonResponse({
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockImageResponse(new Uint8Array([105, 109, 103]), "image/png"))
+      .mockResolvedValueOnce(mockJsonResponse({
         candidates: [
           {
             content: {
@@ -159,8 +177,7 @@ describe("provider payloads", () => {
             }
           }
         ]
-      })
-    );
+      }));
 
     const provider = createGeminiProvider({
       apiKey: "gemini-key",
@@ -173,5 +190,11 @@ describe("provider payloads", () => {
       en_prompt: "en",
       notes: "n"
     });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining(":generateContent?key="),
+      expect.objectContaining({
+        body: expect.stringContaining('"inlineData"')
+      })
+    );
   });
 });
