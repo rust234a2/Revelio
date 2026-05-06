@@ -33,7 +33,7 @@ export function createHoverController(options: HoverControllerOptions) {
     }
 
     const image = activeImage;
-    options.overlay.showLoading();
+    options.overlay.showLoading(image);
 
     const response = await options.analyze(image);
     if (response.ok) {

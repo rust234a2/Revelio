@@ -12,7 +12,7 @@ const LABEL_RETRY = "\u91cd\u8bd5";
 
 export type OverlayController = {
   showAction(target: HTMLImageElement, onTrigger: () => void): void;
-  showLoading(): void;
+  showLoading(target: HTMLImageElement): void;
   showResult(result: PromptResult, onRetry: () => void): void;
   showError(message: string, onRetry: () => void): void;
   hide(): void;
@@ -44,13 +44,48 @@ function copyText(text: string) {
 
 function positionNearImage(element: HTMLElement, image: HTMLImageElement) {
   const rect = image.getBoundingClientRect();
+  element.style.right = "";
   element.style.left = `${Math.max(8, rect.right - element.offsetWidth - 8)}px`;
   element.style.top = `${Math.max(8, rect.top + 8)}px`;
+}
+
+function updateSelectionFrame(frame: HTMLElement, image: HTMLImageElement) {
+  const rect = image.getBoundingClientRect();
+  frame.style.position = "fixed";
+  frame.style.left = `${rect.left}px`;
+  frame.style.top = `${rect.top}px`;
+  frame.style.width = `${rect.width}px`;
+  frame.style.height = `${rect.height}px`;
+  frame.style.boxSizing = "border-box";
+  frame.style.border = "2px solid rgba(79, 140, 255, .92)";
+  frame.style.background = "rgba(79, 140, 255, .08)";
+  frame.style.outline = "1px solid rgba(255, 255, 255, .85)";
+  frame.style.borderRadius = "4px";
+  frame.style.pointerEvents = "none";
+  frame.style.zIndex = "2147483646";
+}
+
+function selectionFrame(image: HTMLImageElement) {
+  const frame = document.createElement("div");
+  frame.dataset.revelioSelectionFrame = "true";
+  frame.setAttribute("aria-hidden", "true");
+  updateSelectionFrame(frame, image);
+  return frame;
 }
 
 function clear(root: HTMLElement) {
   root.replaceChildren();
   root.removeAttribute("aria-live");
+}
+
+function appendActiveSelection(root: HTMLElement, image: HTMLImageElement | undefined) {
+  if (image) {
+    const frame = selectionFrame(image);
+    root.append(frame);
+    return frame;
+  }
+
+  return undefined;
 }
 
 function promptTextArea(value: string) {
@@ -87,11 +122,28 @@ function panel() {
 
 export function createOverlayController(): OverlayController {
   const root = document.createElement("div");
+  let selectedImage: HTMLImageElement | undefined;
+  let activeSelectionFrame: HTMLElement | undefined;
   applyBaseRootStyle(root);
   document.documentElement.append(root);
 
+  function refreshActiveSelection() {
+    if (selectedImage && activeSelectionFrame) {
+      updateSelectionFrame(activeSelectionFrame, selectedImage);
+    }
+  }
+
+  window.addEventListener("scroll", refreshActiveSelection, true);
+  window.addEventListener("resize", refreshActiveSelection);
+
   return {
     showAction(target, onTrigger) {
+      if (selectedImage) {
+        return;
+      }
+
+      selectedImage = undefined;
+      activeSelectionFrame = undefined;
       clear(root);
 
       const action = button(LABEL_ANALYZE);
@@ -104,7 +156,9 @@ export function createOverlayController(): OverlayController {
       positionNearImage(root, target);
     },
 
-    showLoading() {
+    showLoading(target) {
+      selectedImage = target;
+      activeSelectionFrame = undefined;
       clear(root);
       root.setAttribute("aria-live", "polite");
       root.style.right = "16px";
@@ -117,10 +171,12 @@ export function createOverlayController(): OverlayController {
       loading.style.background = "#111827";
       loading.style.color = "white";
       loading.style.boxShadow = "0 4px 16px rgba(0,0,0,.2)";
+      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(loading);
     },
 
     showResult(result, onRetry) {
+      activeSelectionFrame = undefined;
       clear(root);
       root.style.right = "16px";
       root.style.top = "16px";
@@ -166,10 +222,12 @@ export function createOverlayController(): OverlayController {
         container.append(notes);
       }
 
+      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(container);
     },
 
     showError(message, onRetry) {
+      activeSelectionFrame = undefined;
       clear(root);
       root.style.right = "16px";
       root.style.top = "16px";
@@ -188,10 +246,13 @@ export function createOverlayController(): OverlayController {
       close.addEventListener("click", () => this.hide());
 
       container.append(title, text, retry, close);
+      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(container);
     },
 
     hide() {
+      selectedImage = undefined;
+      activeSelectionFrame = undefined;
       clear(root);
     }
   };
