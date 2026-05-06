@@ -73,6 +73,54 @@ describe("settings storage", () => {
     expect(settings.providers.gemini.modelId).toBe("gemini-model");
   });
 
+  it("falls back to defaults for invalid persisted scalar values", async () => {
+    installChromeStorage({
+      revelioSettings: {
+        selectedProvider: "stale-provider",
+        minimumImageSize: "256",
+        hotkey: null,
+        includePageContext: "true",
+        requestTimeoutMs: Number.NaN
+      }
+    });
+
+    const settings = await loadSettings();
+
+    expect(settings.selectedProvider).toBe(DEFAULT_SETTINGS.selectedProvider);
+    expect(settings.minimumImageSize).toBe(DEFAULT_SETTINGS.minimumImageSize);
+    expect(settings.hotkey).toBe(DEFAULT_SETTINGS.hotkey);
+    expect(settings.includePageContext).toBe(DEFAULT_SETTINGS.includePageContext);
+    expect(settings.requestTimeoutMs).toBe(DEFAULT_SETTINGS.requestTimeoutMs);
+  });
+
+  it("falls back to defaults for malformed provider values while preserving valid strings", async () => {
+    installChromeStorage({
+      revelioSettings: {
+        providers: {
+          openrouter: {
+            apiKey: "or-key",
+            modelId: 42,
+            endpoint: "https://example.test/chat"
+          },
+          "openai-compatible": "not-an-object",
+          gemini: {
+            apiKey: false,
+            modelId: "gemini-model"
+          }
+        }
+      }
+    });
+
+    const settings = await loadSettings();
+
+    expect(settings.providers.openrouter.apiKey).toBe("or-key");
+    expect(settings.providers.openrouter.modelId).toBe(DEFAULT_SETTINGS.providers.openrouter.modelId);
+    expect(settings.providers.openrouter.endpoint).toBe("https://example.test/chat");
+    expect(settings.providers["openai-compatible"]).toEqual(DEFAULT_SETTINGS.providers["openai-compatible"]);
+    expect(settings.providers.gemini.apiKey).toBe(DEFAULT_SETTINGS.providers.gemini.apiKey);
+    expect(settings.providers.gemini.modelId).toBe("gemini-model");
+  });
+
   it("saves settings under a single stable storage key", async () => {
     const data = installChromeStorage();
     const next = {
