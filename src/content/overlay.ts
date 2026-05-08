@@ -9,6 +9,13 @@ const LABEL_COPY_ZH = "\u590d\u5236\u4e2d\u6587";
 const LABEL_REGENERATE = "\u91cd\u65b0\u751f\u6210";
 const LABEL_ERROR_TITLE = "\u5206\u6790\u5931\u8d25";
 const LABEL_RETRY = "\u91cd\u8bd5";
+const INTERACTIVE_Z_INDEX = "2147483647";
+
+type ImageSelectionStyle = {
+  outline: string;
+  outlineOffset: string;
+  boxShadow: string;
+};
 
 export type OverlayController = {
   showAction(target: HTMLImageElement, onTrigger: () => void): void;
@@ -21,7 +28,7 @@ export type OverlayController = {
 function applyBaseRootStyle(root: HTMLElement) {
   root.style.fontFamily = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   root.style.position = "fixed";
-  root.style.zIndex = "2147483647";
+  root.style.zIndex = INTERACTIVE_Z_INDEX;
 }
 
 function button(label: string) {
@@ -49,43 +56,9 @@ function positionNearImage(element: HTMLElement, image: HTMLImageElement) {
   element.style.top = `${Math.max(8, rect.top + 8)}px`;
 }
 
-function updateSelectionFrame(frame: HTMLElement, image: HTMLImageElement) {
-  const rect = image.getBoundingClientRect();
-  frame.style.position = "fixed";
-  frame.style.left = `${rect.left}px`;
-  frame.style.top = `${rect.top}px`;
-  frame.style.width = `${rect.width}px`;
-  frame.style.height = `${rect.height}px`;
-  frame.style.boxSizing = "border-box";
-  frame.style.border = "2px solid rgba(79, 140, 255, .92)";
-  frame.style.background = "rgba(79, 140, 255, .08)";
-  frame.style.outline = "1px solid rgba(255, 255, 255, .85)";
-  frame.style.borderRadius = "4px";
-  frame.style.pointerEvents = "none";
-  frame.style.zIndex = "2147483646";
-}
-
-function selectionFrame(image: HTMLImageElement) {
-  const frame = document.createElement("div");
-  frame.dataset.revelioSelectionFrame = "true";
-  frame.setAttribute("aria-hidden", "true");
-  updateSelectionFrame(frame, image);
-  return frame;
-}
-
 function clear(root: HTMLElement) {
   root.replaceChildren();
   root.removeAttribute("aria-live");
-}
-
-function appendActiveSelection(root: HTMLElement, image: HTMLImageElement | undefined) {
-  if (image) {
-    const frame = selectionFrame(image);
-    root.append(frame);
-    return frame;
-  }
-
-  return undefined;
 }
 
 function promptTextArea(value: string) {
@@ -116,7 +89,7 @@ function panel() {
   element.style.border = "1px solid #d8dee8";
   element.style.padding = "14px";
   element.style.position = "fixed";
-  element.style.zIndex = "2147483647";
+  element.style.zIndex = INTERACTIVE_Z_INDEX;
   return element;
 }
 
@@ -124,17 +97,40 @@ export function createOverlayController(): OverlayController {
   const root = document.createElement("div");
   let actionImage: HTMLImageElement | undefined;
   let selectedImage: HTMLImageElement | undefined;
-  let activeSelectionFrame: HTMLElement | undefined;
+  let selectedImageStyle: ImageSelectionStyle | undefined;
   applyBaseRootStyle(root);
   document.documentElement.append(root);
+
+  function restoreSelectedImageStyle() {
+    if (!selectedImage || !selectedImageStyle) {
+      return;
+    }
+
+    selectedImage.style.outline = selectedImageStyle.outline;
+    selectedImage.style.outlineOffset = selectedImageStyle.outlineOffset;
+    selectedImage.style.boxShadow = selectedImageStyle.boxShadow;
+    selectedImageStyle = undefined;
+  }
+
+  function applySelectedImageStyle(image: HTMLImageElement) {
+    if (selectedImage !== image) {
+      restoreSelectedImageStyle();
+    }
+
+    selectedImage = image;
+    selectedImageStyle = {
+      outline: image.style.outline,
+      outlineOffset: image.style.outlineOffset,
+      boxShadow: image.style.boxShadow
+    };
+    image.style.outline = "2px solid rgba(79, 140, 255, .92)";
+    image.style.outlineOffset = "-2px";
+    image.style.boxShadow = "inset 0 0 0 9999px rgba(79, 140, 255, .08)";
+  }
 
   function refreshActiveOverlay() {
     if (actionImage && !selectedImage) {
       positionNearImage(root, actionImage);
-    }
-
-    if (selectedImage && activeSelectionFrame) {
-      updateSelectionFrame(activeSelectionFrame, selectedImage);
     }
   }
 
@@ -148,7 +144,6 @@ export function createOverlayController(): OverlayController {
       }
 
       selectedImage = undefined;
-      activeSelectionFrame = undefined;
       actionImage = target;
       clear(root);
 
@@ -164,9 +159,8 @@ export function createOverlayController(): OverlayController {
 
     showLoading(target) {
       actionImage = undefined;
-      selectedImage = target;
-      activeSelectionFrame = undefined;
       clear(root);
+      applySelectedImageStyle(target);
       root.setAttribute("aria-live", "polite");
       root.style.right = "16px";
       root.style.top = "16px";
@@ -178,12 +172,10 @@ export function createOverlayController(): OverlayController {
       loading.style.background = "#111827";
       loading.style.color = "white";
       loading.style.boxShadow = "0 4px 16px rgba(0,0,0,.2)";
-      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(loading);
     },
 
     showResult(result, onRetry) {
-      activeSelectionFrame = undefined;
       clear(root);
       root.style.right = "16px";
       root.style.top = "16px";
@@ -229,12 +221,10 @@ export function createOverlayController(): OverlayController {
         container.append(notes);
       }
 
-      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(container);
     },
 
     showError(message, onRetry) {
-      activeSelectionFrame = undefined;
       clear(root);
       root.style.right = "16px";
       root.style.top = "16px";
@@ -253,14 +243,13 @@ export function createOverlayController(): OverlayController {
       close.addEventListener("click", () => this.hide());
 
       container.append(title, text, retry, close);
-      activeSelectionFrame = appendActiveSelection(root, selectedImage);
       root.append(container);
     },
 
     hide() {
       actionImage = undefined;
+      restoreSelectedImageStyle();
       selectedImage = undefined;
-      activeSelectionFrame = undefined;
       clear(root);
     }
   };

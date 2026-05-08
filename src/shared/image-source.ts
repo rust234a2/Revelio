@@ -2,6 +2,30 @@ import type { AnalyzeImageInput } from "../providers/types";
 import type { PageContext } from "./prompt-template";
 
 const SUPPORTED_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
+const PROVIDER_URL_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+
+export function getCanonicalImageUrl(src: string): string {
+  const dataUrlMatch = src.match(/^data:/);
+  if (dataUrlMatch) {
+    return src;
+  }
+
+  try {
+    const url = new URL(src);
+    const canonicalPath = url.pathname.replace(
+      new RegExp(`(\\.(${Array.from(PROVIDER_URL_EXTENSIONS).join("|")}))@[^/]*$`, "i"),
+      "$1"
+    );
+    if (canonicalPath !== url.pathname) {
+      url.pathname = canonicalPath;
+      return url.toString();
+    }
+  } catch {
+    return src;
+  }
+
+  return src;
+}
 
 export function getImageMimeType(src: string): string | undefined {
   const dataUrlMatch = src.match(/^data:([^;]+);/);
@@ -9,7 +33,8 @@ export function getImageMimeType(src: string): string | undefined {
     return dataUrlMatch[1];
   }
 
-  const path = src.split("?")[0]?.split("#")[0] ?? "";
+  const canonicalSrc = getCanonicalImageUrl(src);
+  const path = canonicalSrc.split("?")[0]?.split("#")[0] ?? "";
   const extension = path.split(".").pop()?.toLowerCase();
 
   if (extension === "jpg" || extension === "jpeg") {
@@ -92,7 +117,7 @@ export async function imageElementToAnalyzeInput(
   const src = image.currentSrc || image.src;
   const mimeType = getImageMimeType(src);
   const shouldInline = src.startsWith("data:") || src.startsWith("blob:");
-  const value = shouldInline ? await dataUrlToResizedDataUrl(image, mimeType) : src;
+  const value = shouldInline ? await dataUrlToResizedDataUrl(image, mimeType) : getCanonicalImageUrl(src);
 
   return {
     image: {

@@ -62,13 +62,19 @@ describe("overlay controller", () => {
 
     overlay.showLoading(image);
 
-    const frame = document.querySelector<HTMLElement>("[data-revelio-selection-frame]");
-    expect(frame).not.toBeNull();
-    expect(frame?.style.left).toBe("40px");
-    expect(frame?.style.top).toBe("50px");
-    expect(frame?.style.width).toBe("320px");
-    expect(frame?.style.height).toBe("240px");
-    expect(frame?.style.pointerEvents).toBe("none");
+    expect(document.querySelector("[data-revelio-selection-frame]")).toBeNull();
+    expect(image.style.outline).toContain("rgba(79, 140, 255");
+    expect(image.style.outlineOffset).toBe("-2px");
+  });
+
+  it("uses the selected image itself for the selection frame", () => {
+    const overlay = createOverlayController();
+    const image = createMeasuredImage();
+
+    overlay.showLoading(image);
+
+    expect(document.querySelector("[data-revelio-selection-frame]")).toBeNull();
+    expect(image.style.outline).toContain("rgba(79, 140, 255");
   });
 
   it("keeps the selection frame until the overlay is hidden", () => {
@@ -78,11 +84,11 @@ describe("overlay controller", () => {
     overlay.showLoading(image);
     overlay.showResult({ zh_prompt: "中文", en_prompt: "English" }, () => undefined);
 
-    expect(document.querySelector("[data-revelio-selection-frame]")).not.toBeNull();
+    expect(image.style.outline).toContain("rgba(79, 140, 255");
 
     overlay.hide();
 
-    expect(document.querySelector("[data-revelio-selection-frame]")).toBeNull();
+    expect(image.style.outline).toBe("");
   });
 
   it("does not replace an open result panel with a hover action", () => {
@@ -95,21 +101,19 @@ describe("overlay controller", () => {
     overlay.showAction(nextImage, () => undefined);
 
     expect(document.documentElement.textContent).toContain("English prompt");
-    expect(document.querySelector("[data-revelio-selection-frame]")).not.toBeNull();
+    expect(image.style.outline).toContain("rgba(79, 140, 255");
   });
 
-  it("keeps the selection frame aligned when the image rect changes", () => {
+  it("restores the previous image outline when the overlay is hidden", () => {
     const overlay = createOverlayController();
-    const { image, setRect } = createMutableMeasuredImage();
+    const image = createMeasuredImage();
+    image.style.outline = "1px solid red";
+    image.style.outlineOffset = "3px";
 
     overlay.showLoading(image);
-    setRect({ left: 24, top: 88, width: 300, height: 210 });
-    window.dispatchEvent(new Event("scroll"));
+    overlay.hide();
 
-    const frame = document.querySelector<HTMLElement>("[data-revelio-selection-frame]");
-    expect(frame?.style.left).toBe("24px");
-    expect(frame?.style.top).toBe("88px");
-    expect(frame?.style.width).toBe("300px");
-    expect(frame?.style.height).toBe("210px");
+    expect(image.style.outline).toBe("1px solid red");
+    expect(image.style.outlineOffset).toBe("3px");
   });
 });

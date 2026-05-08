@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   collectPageContext,
+  getCanonicalImageUrl,
   getImageMimeType,
   getResizeDimensions,
+  imageElementToAnalyzeInput,
   isSupportedImageElement
 } from "../src/shared/image-source";
 
@@ -37,6 +39,24 @@ describe("image-source", () => {
     expect(getImageMimeType("https://example.com/photo.jpg")).toBe("image/jpeg");
     expect(getImageMimeType("https://example.com/photo.png")).toBe("image/png");
     expect(getImageMimeType("data:image/webp;base64,abc")).toBe("image/webp");
+  });
+
+  it("normalizes Bilibili processed cover URLs to the original supported image URL", async () => {
+    const url =
+      "https://i1.hdslb.com/bfs/archive/b7498d4339b6253f7a1aa78538f66c35ede4041f.jpg@672w_378h_1c_!web-home-common-cover.avif";
+    const image = createImage(url, 672, 378);
+
+    expect(getCanonicalImageUrl(url)).toBe(
+      "https://i1.hdslb.com/bfs/archive/b7498d4339b6253f7a1aa78538f66c35ede4041f.jpg"
+    );
+    expect(getImageMimeType(url)).toBe("image/jpeg");
+    await expect(imageElementToAnalyzeInput(image)).resolves.toMatchObject({
+      image: {
+        kind: "url",
+        value: "https://i1.hdslb.com/bfs/archive/b7498d4339b6253f7a1aa78538f66c35ede4041f.jpg",
+        mimeType: "image/jpeg"
+      }
+    });
   });
 
   it("collects limited page context when enabled", () => {
