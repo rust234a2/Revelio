@@ -122,19 +122,24 @@ function panel() {
 
 export function createOverlayController(): OverlayController {
   const root = document.createElement("div");
+  let actionImage: HTMLImageElement | undefined;
   let selectedImage: HTMLImageElement | undefined;
   let activeSelectionFrame: HTMLElement | undefined;
   applyBaseRootStyle(root);
   document.documentElement.append(root);
 
-  function refreshActiveSelection() {
+  function refreshActiveOverlay() {
+    if (actionImage && !selectedImage) {
+      positionNearImage(root, actionImage);
+    }
+
     if (selectedImage && activeSelectionFrame) {
       updateSelectionFrame(activeSelectionFrame, selectedImage);
     }
   }
 
-  window.addEventListener("scroll", refreshActiveSelection, true);
-  window.addEventListener("resize", refreshActiveSelection);
+  window.addEventListener("scroll", refreshActiveOverlay, true);
+  window.addEventListener("resize", refreshActiveOverlay);
 
   return {
     showAction(target, onTrigger) {
@@ -144,6 +149,7 @@ export function createOverlayController(): OverlayController {
 
       selectedImage = undefined;
       activeSelectionFrame = undefined;
+      actionImage = target;
       clear(root);
 
       const action = button(LABEL_ANALYZE);
@@ -157,6 +163,7 @@ export function createOverlayController(): OverlayController {
     },
 
     showLoading(target) {
+      actionImage = undefined;
       selectedImage = target;
       activeSelectionFrame = undefined;
       clear(root);
@@ -251,6 +258,7 @@ export function createOverlayController(): OverlayController {
     },
 
     hide() {
+      actionImage = undefined;
       selectedImage = undefined;
       activeSelectionFrame = undefined;
       clear(root);

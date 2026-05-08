@@ -42,6 +42,20 @@ describe("overlay controller", () => {
     expect(document.querySelector("[data-revelio-selection-frame]")).toBeNull();
   });
 
+  it("keeps the hover action aligned with the image when the image rect changes", () => {
+    const overlay = createOverlayController();
+    const { image, setRect } = createMutableMeasuredImage();
+
+    overlay.showAction(image, () => undefined);
+    setRect({ left: 24, top: 88, width: 300, height: 210 });
+    window.dispatchEvent(new Event("scroll"));
+
+    const action = document.querySelector("button");
+    expect(action?.textContent).toBe("反推");
+    expect(action?.parentElement?.style.left).toBe("316px");
+    expect(action?.parentElement?.style.top).toBe("96px");
+  });
+
   it("shows a translucent selection frame after analysis starts", () => {
     const overlay = createOverlayController();
     const image = createMeasuredImage();
