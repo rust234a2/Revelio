@@ -4,6 +4,29 @@ import type { PageContext } from "./prompt-template";
 const SUPPORTED_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
 const PROVIDER_URL_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
 
+function getPathExtension(src: string): string | undefined {
+  const canonicalSrc = getCanonicalImageUrl(src);
+
+  try {
+    const url = new URL(canonicalSrc, globalThis.location?.href);
+    const filename = url.pathname.split("/").pop() ?? "";
+    return filename.includes(".") ? filename.split(".").pop()?.toLowerCase() : undefined;
+  } catch {
+    const path = canonicalSrc.split("?")[0]?.split("#")[0] ?? "";
+    const filename = path.split("/").pop() ?? "";
+    return filename.includes(".") ? filename.split(".").pop()?.toLowerCase() : undefined;
+  }
+}
+
+function isRemoteImageUrl(src: string): boolean {
+  try {
+    const url = new URL(src, globalThis.location?.href);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function getCanonicalImageUrl(src: string): string {
   const dataUrlMatch = src.match(/^data:/);
   if (dataUrlMatch) {
@@ -34,8 +57,7 @@ export function getImageMimeType(src: string): string | undefined {
   }
 
   const canonicalSrc = getCanonicalImageUrl(src);
-  const path = canonicalSrc.split("?")[0]?.split("#")[0] ?? "";
-  const extension = path.split(".").pop()?.toLowerCase();
+  const extension = getPathExtension(canonicalSrc);
 
   if (extension === "jpg" || extension === "jpeg") {
     return "image/jpeg";
@@ -58,7 +80,12 @@ export function isSupportedImageElement(image: HTMLImageElement, minimumSize: nu
   const src = image.currentSrc || image.src;
   const mimeType = getImageMimeType(src);
 
-  return Boolean(mimeType && mimeType !== "image/svg+xml");
+  if (mimeType) {
+    return mimeType !== "image/svg+xml";
+  }
+
+  const extension = getPathExtension(src);
+  return !extension && isRemoteImageUrl(src);
 }
 
 export function collectPageContext(image: HTMLImageElement): PageContext {

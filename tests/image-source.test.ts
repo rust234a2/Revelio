@@ -23,6 +23,13 @@ describe("image-source", () => {
     expect(isSupportedImageElement(image, 128)).toBe(true);
   });
 
+  it("accepts large remote images without file extensions", () => {
+    const image = createImage("https://sns-img.example.com/notes/cover-image", 640, 853);
+
+    expect(getImageMimeType(image.src)).toBeUndefined();
+    expect(isSupportedImageElement(image, 128)).toBe(true);
+  });
+
   it("rejects small images", () => {
     const image = createImage("https://example.com/icon.png", 64, 64);
 

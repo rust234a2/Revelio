@@ -24,6 +24,49 @@ function isHotkey(event: KeyboardEvent, hotkey: string): boolean {
   );
 }
 
+function getImageArea(image: HTMLImageElement): number {
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  return width * height;
+}
+
+function pickLargestImage(images: HTMLImageElement[]): HTMLImageElement | undefined {
+  return Array.from(new Set(images)).sort((left, right) => getImageArea(right) - getImageArea(left))[0];
+}
+
+function resolveSupportedImageTarget(
+  target: EventTarget | null,
+  minimumImageSize: number
+): HTMLImageElement | undefined {
+  if (target instanceof HTMLImageElement) {
+    if (isSupportedImageElement(target, minimumImageSize)) {
+      return target;
+    }
+  }
+
+  if (!(target instanceof Element)) {
+    return undefined;
+  }
+
+  let current: Element | null = target instanceof HTMLImageElement ? target.parentElement : target;
+  let depth = 0;
+
+  while (current && current !== document.body && depth < 4) {
+    const candidates = Array.from(current.querySelectorAll("img")).filter((image) =>
+      isSupportedImageElement(image, minimumImageSize)
+    );
+    const nearestImage = pickLargestImage(candidates);
+    if (nearestImage) {
+      return nearestImage;
+    }
+
+    current = current.parentElement;
+    depth += 1;
+  }
+
+  return undefined;
+}
+
 export function createHoverController(options: HoverControllerOptions) {
   let activeImage: HTMLImageElement | undefined;
 
@@ -44,13 +87,8 @@ export function createHoverController(options: HoverControllerOptions) {
   }
 
   document.addEventListener("mouseover", (event) => {
-    const target = event.target;
-
-    if (!(target instanceof HTMLImageElement)) {
-      return;
-    }
-
-    if (!isSupportedImageElement(target, options.minimumImageSize)) {
+    const target = resolveSupportedImageTarget(event.target, options.minimumImageSize);
+    if (!target) {
       return;
     }
 
